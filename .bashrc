@@ -8,19 +8,21 @@
 
 # Change the window title of X terminals
 case ${TERM} in
-	xterm*|rxvt*|Eterm*|aterm|kterm|gnome*|interix|konsole*)
-		PROMPT_COMMAND='echo -ne "\033]0;${USER}@${HOSTNAME%%.*}:${PWD/#$HOME/\~}\007"'
-		;;
-	screen*)
-		PROMPT_COMMAND='echo -ne "\033_${USER}@${HOSTNAME%%.*}:${PWD/#$HOME/\~}\033\\"'
-		;;
+  xterm*|rxvt*|Eterm*|aterm|kterm|gnome*|interix|konsole*)
+    PROMPT_COMMAND='echo -ne "\033]0;${USER}@${HOSTNAME%%.*}:${PWD/#$HOME/\~}\007"'
+    ;;
+  screen*)
+    PROMPT_COMMAND='echo -ne "\033_${USER}@${HOSTNAME%%.*}:${PWD/#$HOME/\~}\033\\"'
+    ;;
 esac
+
+export WINEPREFIX=$HOME/games/windows/w3champions
 
 export COLORTERM=truecolor
 export TERM=tmux-256color
 export TERMINAL=alacritty
-export EDITOR=helix
-export VISUAL=helix
+export EDITOR=nvim
+export VISUAL=nvim
 export BROWSER=firefox
 export PAGER="bat -p"
 export MANPAGER="$PAGER"
@@ -43,6 +45,8 @@ export PATH=$PATH:${HOME}/.bin
 # export PATH=$PATH:${HOME}/.dotnet/tools
 export PATH=$PATH:${HOME}/node_modules/.bin
 # export PATH=$PATH:${HOME}/.nimble/bin
+export PATH=$PATH:${HOME}/langs/zig-x86_64-linux-0.17.0-dev.813+2153f8143
+
 
 # bun
 export BUN_INSTALL="$HOME/.bun"
@@ -100,23 +104,29 @@ ex ()
 
 # edit - edit files in cwd
 function edit() {
-	file=$(config ls-tree -r main --name-only | sk)
-	if [[ -f $file ]]
-	then
-	$EDITOR $file
-	fi
+  file=$(config ls-tree -r main --name-only | sk)
+  if [[ -f $file ]]
+  then
+  $EDITOR $file
+  fi
 }
 # e shortcut for edit
 alias e='edit'
 
 # file manager
 function y() {
-	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
-	yazi "$@" --cwd-file="$tmp"
-	if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
-		builtin cd -- "$cwd"
-	fi
-	rm -f -- "$tmp"
+  local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
+  yazi "$@" --cwd-file="$tmp"
+  if cwd="$(command cat -- "$tmp")" && [ -n "$cwd" ] && [ "$cwd" != "$PWD" ]; then
+    builtin cd -- "$cwd"
+  fi
+  rm -f -- "$tmp"
+}
+
+function pub() {
+  local file=$1
+  [ -L ${HOME}/.local/bin/${file} ] && rm ${HOME}/.local/bin/${file}
+  ln -s "$(realpath ${file})" ${HOME}/.local/bin/${file##*/}
 }
 
 # aliases
@@ -128,6 +138,8 @@ alias venv="source .venv/bin/activate"
 alias nvenv="python -m venv venv"
 alias pup="pip install --upgrade pip"
 alias sb="source ${HOME}/.bashrc"
+alias encrypt="gpg --symmetric --cipher-algo AES256"
+alias decrypt="gpg --decrypt"
 
 # programs
 alias hype="hyprland"
@@ -155,7 +167,7 @@ alias term="$EDITOR $HOME/.config/alacritty/alacritty.toml"
 # alias pkglist="yay -Qttq > $HOME/.pkglist ; bat -p $HOME/.pkglist"
 alias aurupdate='for d in */; do (cd "$d" && git pull && makepkg -sirc --noconfirm); done'
 alias sy="sudo pacman -Sy"
-alias syu="sudo pacman -Syu && packages"
+alias syu="sudo pacman -Syu"
 alias qg="pacman -Q | grep $1"
 alias qu="pacman -Qu"
 alias qi="pacman -Qeq | sk --preview='pacman -Qi {}' --bind 'enter:execute(sudo pacman --noconfirm -Rs {})'"
@@ -193,3 +205,35 @@ eval "$(zoxide init bash)"
 # sdk man init script
 export SDKMAN_DIR="$HOME/.sdkman"
 [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
+
+# gcm: Haiku writes a commit message for staged changes; approve before committing
+gcm() {
+  if [ -z "$(git diff --cached)" ]; then
+    echo "Nothing staged"; return 1
+  fi
+
+  local diff msg ans
+  diff=$(git diff --cached --stat; echo; git diff --cached | head -c 30000)
+
+  while :; do
+    msg=$(printf '%s' "$diff" | claude -p --model haiku \
+      --tools "" \
+      --strict-mcp-config \
+      --disable-slash-commands \
+      --no-session-persistence \
+      --system-prompt "You write git commit messages. Output ONLY the message: an imperative subject line under 72 chars, a blank line, then a brief body only if the change needs explaining. No code fences, no preamble." \
+      "Write a commit message for this staged diff.") || return
+
+    while :; do
+      printf '\n\033[1m--- Proposed commit message ---\033[0m\n%s\n\033[1m-------------------------------\033[0m\n' "$msg"
+      read -r -p "[y] commit  [e] edit  [r] regenerate  [n] cancel: " ans
+      case "$ans" in
+        y|Y) git commit -m "$msg"; return ;;
+        e|E) git commit -e -m "$msg"; return ;;
+        r|R) break ;;
+        n|N|"") echo "Cancelled, nothing committed."; return 1 ;;
+        *) echo "Please answer y, e, r or n." ;;
+      esac
+    done
+  done
+}

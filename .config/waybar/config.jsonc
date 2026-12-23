@@ -5,14 +5,12 @@
     "height": 24,
     "spacing": 4,
     "modules-left": [
-        "hyprland/workspaces",
-        "custom/media"
+        "hyprland/workspaces"
     ],
     "modules-center": [
         "hyprland/window"
     ],
     "modules-right": [
-        "mpd",
         "pulseaudio",
         "network",
         "cpu",
@@ -38,12 +36,6 @@
         "separate-outputs": true
     },
 
-    "mpd": {
-        "format": "<span color='#ebbcba'></span> {title}",
-        "format-disconnected": "Disconnected ",
-        "format-stopped": "Stopped ",
-        "interval": 2
-    },
 
     "cpu": {
         "format": "<span color='#9ccfd8'></span> {usage}%",

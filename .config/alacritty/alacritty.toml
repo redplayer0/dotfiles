@@ -33,3 +33,8 @@ y = 8
 
 [general]
 import = ["/home/red/.config/alacritty/themes/rose-pine-moon.toml"]
+
+[[keyboard.bindings]]
+key = "Return"
+mods = "Shift"
+chars = "\u001B\r"
